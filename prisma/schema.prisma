@@ -1,0 +1,89 @@
+// Prisma Schema for NestJS RAD Boilerplate
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Model - Social Auth Only
+model User {
+  id              String         @id @default(uuid())
+  email           String?        // Optional: Apple can hide emails
+  socialProvider  SocialProvider // GOOGLE or APPLE
+  socialId        String         // Unique ID from provider
+  firstName       String?
+  lastName        String?
+  profilePicture  String?        // Profile image URL
+  isActive        Boolean        @default(true)
+  role            Role           @default(USER)
+  isPro           Boolean        @default(false) // Pro status from IAP
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  refreshTokens RefreshToken[]
+  payments      Payment[]
+  
+  @@unique([socialProvider, socialId]) // Composite unique constraint
+  @@index([email])
+  @@map("users")
+}
+
+// Refresh Token Model for JWT rotation
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// Social Provider Enum
+enum SocialProvider {
+  GOOGLE
+  APPLE
+}
+
+// Payment Model - IAP Verification Records
+model Payment {
+  id              String          @id @default(uuid())
+  userId          String
+  platform        PaymentPlatform // GOOGLE or APPLE
+  productId       String          // Product ID from app stores
+  transactionId   String          @unique // Receipt/Transaction ID
+  purchaseToken   String?         // Google purchase token
+  receiptData     String          // Raw receipt data
+  amount          Float?          // Optional: track purchase amount
+  currency        String?         // Optional: currency code
+  verifiedAt      DateTime        @default(now())
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([transactionId])
+  @@map("payments")
+}
+
+// Payment Platform Enum
+enum PaymentPlatform {
+  GOOGLE
+  APPLE
+}
+
+// Role Enum
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
